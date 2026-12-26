@@ -324,7 +324,7 @@ impl Apl {
         let c = self.cfg.borrow().clone();
         unsafe {
             let px = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
-            let lama = self.ikon.replace(ikon::buat(px, self.gelap.get(), !c.nyala));
+            let lama = self.ikon.replace(ikon::buat(px, !c.nyala));
             let mut d = self.data_ikon();
             d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
             d.uCallbackMessage = P_IKON;
