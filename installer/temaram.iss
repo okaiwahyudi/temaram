@@ -20,6 +20,9 @@ DisableDirPage=yes
 DisableWelcomePage=no
 DisableReadyPage=yes
 PrivilegesRequired=lowest
+; /ALLUSERS memasang untuk semua akun Windows (minta izin admin)
+PrivilegesRequiredOverridesAllowed=commandline
+UsedUserAreasWarning=no
 OutputDir=output
 OutputBaseFilename=Setup Temaram {#AppVer}
 ArchitecturesAllowed=x64compatible
