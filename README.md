@@ -1,18 +1,64 @@
-# Temaram
+# Temaram: dim your monitor when sRGB mode locks the brightness
 
-Peredup layar kecil di dekat jam, untuk monitor yang brightness-nya terkunci (misalnya mode sRGB). Rust, Win32 + Direct2D. Dibuat oleh Okai Wahyudi.
+**English** · [Bahasa Indonesia](README.id.md)
 
-Fitur: dua tampilan (Cakrawala dan Ringkas), bahasa Indonesia dan Inggris, mode kuning, mode sekali klik, jadwal malam yang meredup perlahan selama 10 menit, fokus satu layar, dan tombol Ctrl + Alt + Page Up / Page Down.
+Some monitors grey out the brightness setting in sRGB mode. Temaram is a small Windows tray app that adds the missing slider, so you can stay in sRGB and still lower the light.
 
-- `src/inti.rs`: setelan, pembagian redup, jadwal (ada tesnya)
-- `src/layar.rs`: tabel warna tiap monitor dan lapisan hitam tembus klik
-- `src/panel.rs`: tata letak dan gambar panel
-- `src/bahasa.rs`: semua tulisan dalam dua bahasa
-- `src/ikon.rs`: ikon dekat jam
-- `src/main.rs`: jendela, menu, tombol cepat, pewaktu
+[**Download for Windows**](https://github.com/okaiwahyudi/temaram/releases/latest)
 
-Windows menolak tabel warna di bawah 50%, jadi sisanya dikerjakan lapisan hitam. Mode kuning 100% setara biru 50%.
+![Temaram panel with brightness, warm mode and schedule](docs/temaram.png)
 
-Bangun: `cargo build --release --target-dir target/rilis`, lalu `ISCC.exe installer/temaram.iss` (Inno Setup 6). Hasilnya di `installer/output`. File exe tidak ikut di repo.
-Ikon dan gambar installer digambar oleh `python installer/buat-ikon.py`.
-Setelan: `%APPDATA%\Temaram\setelan.json`. Argumen `--diam` memulai tanpa membuka panel.
+## What it does
+
+- **One brightness slider**, from 100% down to 20%.
+- **Warm mode** for the evening, with its own strength.
+- **Night schedule** that dims slowly over 10 minutes.
+- **Three presets** (Work, Movie, Night) in one click.
+- **Several monitors:** choose which ones are dimmed, or keep only the screen you are using bright.
+- **Shortcuts:** Ctrl + Alt + Page Up / Page Down.
+- Two layouts, light and dark, in English and Indonesian.
+
+No account, no ads, and it never connects to the internet.
+
+## Get started
+
+1. Download `Setup.Temaram.….exe` from [Releases](https://github.com/okaiwahyudi/temaram/releases/latest) and run it.
+2. Click the sunset icon next to the clock.
+3. Drag the slider.
+
+The setup file isn't code-signed, so Windows may show a SmartScreen warning. Click **More info → Run anyway**, or build it yourself.
+
+## How it works
+
+sRGB mode locks the settings inside the monitor. Temaram doesn't touch them. It darkens the picture in Windows, before it is sent to the monitor.
+
+- **From 100% to 50%** it lowers the Windows color table. Red, green and blue go down together, so the colors don't shift. Warm mode lowers blue further.
+- **Below 50%** Windows refuses a darker table, so a transparent black layer does the rest. Mouse clicks pass through it.
+
+## Is it heavy?
+
+No. Measured on the developer's PC with two monitors, while Temaram was sitting in the tray:
+
+| | Result |
+| --- | --- |
+| Processor | 0% over 20 seconds; 2.3 seconds in total over 3 hours |
+| Graphics card | 0% |
+| Memory | About 35 MB |
+| App size | 388 KB |
+
+The effect on game frame rates hasn't been measured.
+
+## Good to know
+
+- Temaram darkens the picture, not the monitor's backlight. Blacks don't get deeper and the monitor doesn't use less power.
+- Dimming leaves fewer shades to show. Set it back to 100% for color-critical work.
+- Don't run it together with another dimmer or warm-screen app. They change the same Windows color table.
+- Tested on Windows 11 with an ASUS VG279QR and a second Full HD monitor. HDR hasn't been tested.
+
+## Build it yourself
+
+Temaram is written in Rust with Win32 and Direct2D. Run `cargo build --release --target-dir target/rilis`, then `ISCC.exe installer/temaram.iss` with Inno Setup 6.
+
+## License
+
+[MIT](LICENSE). Made by Okai Wahyudi. Bug reports and ideas are welcome in [Issues](https://github.com/okaiwahyudi/temaram/issues).
