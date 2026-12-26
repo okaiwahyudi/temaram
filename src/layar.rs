@@ -15,6 +15,9 @@ pub const KELAS_TIRAI: PCWSTR = w!("TemaramTirai");
 pub struct Layar {
     pub id: String,
     pub nama: String,
+    pub kotak: RECT,
+    /// 1 = terang penuh, lebih kecil saat mode fokus dan layar ini tidak dipakai.
+    pub faktor: Cell<f64>,
     hdc: HDC,
     tirai: HWND,
     geser: Cell<u16>,
@@ -88,6 +91,8 @@ pub fn semua() -> Vec<Layar> {
             Layar {
                 id: if alamat.is_empty() { gdi.clone() } else { alamat },
                 nama: if model.is_empty() { format!("Monitor {}", n + 1) } else { model },
+                kotak: r,
+                faktor: Cell::new(1.0),
                 hdc: CreateDCW(PCWSTR::null(), &HSTRING::from(&gdi), PCWSTR::null(), None),
                 tirai: buat_tirai(r),
                 geser: Cell::new(0),

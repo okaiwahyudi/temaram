@@ -2,12 +2,14 @@
 //! Temaram: meredupkan layar dari sisi Windows, untuk monitor yang
 //! brightness-nya terkunci (misalnya mode sRGB).
 
+mod bahasa;
 mod ikon;
 mod inti;
 mod layar;
 mod panel;
 
-use inti::{bagi, dalam_jadwal, Setelan, MIN, NETRAL, WARM_MIN};
+use bahasa::teks;
+use inti::{bagi, Setelan, NETRAL};
 use layar::Layar;
 use panel::{kena, nilai, susun, Pelukis, Tampak, BAR, K, LEBAR};
 use std::cell::{Cell, RefCell};
@@ -47,6 +49,22 @@ const T_ULANG: usize = 3; // pasang ulang setelah layar bangun, ganti jendela, d
 const T_SIMPAN: usize = 4;
 const T_SUSUN: usize = 5; // monitor dicolok atau dicabut
 const T_BAR: usize = 6;
+const T_PUDAR: usize = 7; // perubahan perlahan
+const T_FOKUS: usize = 8; // ikuti monitor yang dipakai
+const T_JAM: usize = 9; // jadwal dicek setelah selesai mengetik jam
+
+/// Lama perubahan saat jadwal mulai atau selesai, dalam detik.
+const PUDAR_JADWAL: f64 = 600.0;
+const PUDAR_KLIK: f64 = 0.45;
+/// Terang monitor yang tidak dipakai saat mode fokus.
+const REDUP_FOKUS: f64 = 0.5;
+
+#[derive(Clone, Copy)]
+struct Pudar {
+    dari: (f64, f64),
+    mulai: Instant,
+    lama: f64,
+}
 
 struct Apl {
     utama: HWND,
@@ -67,7 +85,13 @@ struct Apl {
     ditutup: Cell<Option<Instant>>,
     terakhir: Cell<Option<Instant>>,
     ulang_sampai: Cell<Option<Instant>>,
-    di_jadwal: Cell<Option<bool>>,
+    pudar: Cell<Option<Pudar>>,
+    /// Terang dan kuning yang terakhir benar-benar dipasang.
+    kini: Cell<(f64, f64)>,
+    monitor_aktif: Cell<usize>,
+    calon_aktif: Cell<Option<(usize, Instant)>>,
+    pengaturan: Cell<bool>,
+    mulai_otomatis: Cell<bool>,
     tombol: Cell<[bool; 2]>,
     kait: Cell<HHOOK>,
     kotak_ikon: Cell<RECT>,
@@ -79,6 +103,10 @@ fn apl() -> Option<&'static Apl> {
 }
 
 fn sistem_gelap() -> bool {
+    #[cfg(debug_assertions)] // untuk memotret kedua tema saat pengujian
+    if let Ok(t) = std::env::var("TEMARAM_TEMA") {
+        return t == "gelap";
+    }
     let (mut v, mut n) = (1u32, 4u32);
     unsafe {
         let _ = RegGetValueW(
@@ -134,26 +162,98 @@ impl Apl {
     fn terapkan(&self) {
         self.terakhir.set(Some(Instant::now()));
         let c = self.cfg.borrow().clone();
+        let mut v = c.tujuan();
+        if let Some(p) = self.pudar.get() {
+            let f = p.mulai.elapsed().as_secs_f64() / p.lama;
+            if f >= 1.0 {
+                self.pudar.set(None);
+            } else {
+                v = (p.dari.0 + (v.0 - p.dari.0) * f, p.dari.1 + (v.1 - p.dari.1) * f);
+            }
+        }
+        self.kini.set(v);
         for l in self.layar.borrow().iter() {
-            let ikut = c.nyala && !c.dikecualikan.contains(&l.id);
-            l.terapkan(if ikut { bagi(c.level, c.kuning.then_some(c.tingkat_kuning)) } else { NETRAL });
+            let ikut = !c.dikecualikan.contains(&l.id);
+            l.terapkan(if ikut { bagi(v.0 * l.faktor.get(), v.1) } else { NETRAL });
         }
     }
 
     /// Setelah setelan berubah: warnai layar (paling cepat tiap 25 ms), gambar ulang, simpan nanti.
-    fn berubah(&self) {
+    /// `lama` 0 = langsung, selain itu berubah perlahan selama sekian detik.
+    fn berubah(&self, lama: f64) {
+        self.pudar.set((lama > 0.0).then(|| Pudar { dari: self.kini.get(), mulai: Instant::now(), lama }));
         unsafe {
-            if self.terakhir.get().is_some_and(|t| t.elapsed() < Duration::from_millis(25)) {
+            if lama > 0.0 {
+                SetTimer(Some(self.utama), T_PUDAR, if lama > 30.0 { 1000 } else { 25 }, None);
+            } else if self.terakhir.get().is_some_and(|t| t.elapsed() < Duration::from_millis(25)) {
                 SetTimer(Some(self.utama), T_TERAP, 25, None);
             } else {
                 self.terapkan();
             }
+        }
+        self.catat();
+        self.perbarui_ikon(false);
+    }
+
+    /// Simpan dan gambar ulang tanpa menyentuh warna layar.
+    fn catat(&self) {
+        unsafe {
             SetTimer(Some(self.utama), T_SIMPAN, 700, None);
             if IsWindowVisible(self.panel).as_bool() {
                 self.tata_panel();
             }
         }
-        self.perbarui_ikon(false);
+    }
+
+    // ---- fokus satu layar ----
+
+    fn atur_fokus(&self) {
+        if self.cfg.borrow().fokus {
+            unsafe { SetTimer(Some(self.utama), T_FOKUS, 60, None) };
+        }
+    }
+
+    /// Monitor tempat mouse berada dianggap sedang dipakai, setelah menetap 0,7 detik.
+    fn detak_fokus(&self) {
+        let (on, luar) = {
+            let c = self.cfg.borrow();
+            (c.fokus && c.nyala, c.dikecualikan.clone())
+        };
+        let layar = self.layar.borrow();
+        let mut t = POINT::default();
+        let di = unsafe { GetCursorPos(&mut t).is_ok() }
+            .then(|| layar.iter().position(|l| unsafe { PtInRect(&l.kotak, t).as_bool() }))
+            .flatten();
+        if let Some(i) = di {
+            match self.calon_aktif.get() {
+                Some((j, sejak)) if i == j => {
+                    if sejak.elapsed() > Duration::from_millis(700) {
+                        self.monitor_aktif.set(i);
+                    }
+                }
+                _ => self.calon_aktif.set(Some((i, Instant::now()))),
+            }
+        }
+        let aktif = self.monitor_aktif.get().min(layar.len().saturating_sub(1));
+        let (mut berubah, mut semua_penuh) = (false, true);
+        for (i, l) in layar.iter().enumerate() {
+            let tuju = if on && layar.len() > 1 && i != aktif && !luar.contains(&l.id) { REDUP_FOKUS } else { 1.0 };
+            let f = l.faktor.get();
+            if f != tuju {
+                l.faktor.set(if f < tuju { (f + 0.07).min(tuju) } else { (f - 0.07).max(tuju) });
+                berubah = true;
+            }
+            semua_penuh &= l.faktor.get() == 1.0;
+        }
+        drop(layar);
+        if berubah {
+            self.terapkan();
+        }
+        if semua_penuh && !self.cfg.borrow().fokus {
+            unsafe {
+                let _ = KillTimer(Some(self.utama), T_FOKUS);
+            }
+        }
     }
 
     fn pasang_ulang(&self) {
@@ -172,30 +272,16 @@ impl Apl {
         }
     }
 
-    fn cek_jadwal(&self) {
-        let (jadwal, a, b) = {
-            let c = self.cfg.borrow();
-            (c.jadwal, c.mulai, c.selesai)
-        };
-        if !jadwal {
-            self.di_jadwal.set(None);
-            return;
-        }
-        let kini = dalam_jadwal(menit_kini(), a, b);
-        // Hanya bertindak saat melewati batas jam, supaya pilihan manual tetap dihormati.
-        if self.di_jadwal.replace(Some(kini)) != Some(kini) && self.cfg.borrow().kuning != kini {
-            self.cfg.borrow_mut().kuning = kini;
-            self.berubah();
+    fn cek_jadwal(&self, lama: f64) {
+        let ganti = self.cfg.borrow_mut().cek_malam(menit_kini());
+        if ganti {
+            self.berubah(lama);
         }
     }
 
     fn set_level(&self, v: i32) {
-        {
-            let mut c = self.cfg.borrow_mut();
-            c.level = v.clamp(MIN, 100);
-            c.nyala = true;
-        }
-        self.berubah();
+        self.cfg.borrow_mut().ubah_level(v);
+        self.berubah(0.0);
     }
 
     fn langkah(&self, d: i32) {
@@ -205,20 +291,16 @@ impl Apl {
 
     fn set_nyala(&self, on: bool) {
         self.cfg.borrow_mut().nyala = on;
-        self.berubah();
+        self.berubah(PUDAR_KLIK);
     }
 
     fn set_kuning(&self, on: bool) {
-        {
-            let mut c = self.cfg.borrow_mut();
-            c.kuning = on;
-            c.nyala |= on;
-        }
-        self.berubah();
+        self.cfg.borrow_mut().atur_kuning(on);
+        self.berubah(PUDAR_KLIK);
     }
 
     fn detak(&self) {
-        self.cek_jadwal();
+        self.cek_jadwal(PUDAR_JADWAL);
         // Tombol cepat bisa sedang dipegang program lain, coba lagi sampai dapat.
         let mut t = self.tombol.get();
         for (i, vk) in [VK_PRIOR, VK_NEXT].into_iter().enumerate() {
@@ -247,9 +329,10 @@ impl Apl {
             d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
             d.uCallbackMessage = P_IKON;
             d.hIcon = self.ikon.get();
+            let s = teks(c.inggris);
             let t = match (c.nyala, c.kuning) {
-                (false, _) => "Temaram: mati".to_string(),
-                (_, true) => format!("Temaram: {}%, kuning {}%", c.level, c.tingkat_kuning),
+                (false, _) => format!("Temaram: {}", s.mati.to_lowercase()),
+                (_, true) => format!("Temaram: {}%, {} {}%", c.level, s.kuning.to_lowercase(), c.tingkat_kuning),
                 _ => format!("Temaram: {}%", c.level),
             };
             for (a, b) in d.szTip.iter_mut().zip(t.encode_utf16()) {
@@ -299,17 +382,18 @@ impl Apl {
     fn menu(&self, x: i32, y: i32) {
         let c = self.cfg.borrow().clone();
         let auto = mulai_otomatis();
+        let s = teks(c.inggris);
         let pilih = unsafe {
             let Ok(m) = CreatePopupMenu() else { return };
             let tambah = |id: usize, t: &str, cek: bool| {
                 let _ = AppendMenuW(m, if cek { MF_STRING | MF_CHECKED } else { MF_STRING }, id, &HSTRING::from(t));
             };
-            tambah(1, "Buka panel", false);
-            tambah(2, if c.nyala { "Matikan peredup" } else { "Nyalakan peredup" }, false);
-            tambah(3, if c.kuning { "Matikan mode kuning" } else { "Nyalakan mode kuning" }, false);
-            tambah(4, "Nyala bersama Windows", auto);
+            tambah(1, s.buka, false);
+            tambah(2, if c.nyala { s.matikan } else { s.nyalakan }, false);
+            tambah(3, if c.kuning { s.matikan_kuning } else { s.nyalakan_kuning }, false);
+            tambah(4, s.mulai_otomatis, auto);
             let _ = AppendMenuW(m, MF_SEPARATOR, 0, None);
-            tambah(5, "Keluar", false);
+            tambah(5, s.keluar, false);
             let _ = SetForegroundWindow(self.utama);
             let p = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, x, y, None, self.utama, None);
             let _ = PostMessageW(Some(self.utama), WM_NULL, WPARAM(0), LPARAM(0));
@@ -340,11 +424,13 @@ impl Apl {
             fokus: self.fokus.get(),
             keyboard: self.keyboard.get(),
             gelap: self.gelap.get(),
+            pengaturan: self.pengaturan.get(),
+            mulai_otomatis: self.mulai_otomatis.get(),
         }
     }
 
     fn daftar(&self) -> (Vec<(K, D2dRect)>, f32) {
-        susun(&self.cfg.borrow(), self.layar.borrow().len())
+        susun(&self.cfg.borrow(), self.layar.borrow().len(), self.pengaturan.get())
     }
 
     fn tata_panel(&self) {
@@ -374,6 +460,7 @@ impl Apl {
     }
 
     fn buka(&self) {
+        self.pengaturan.set(false);
         self.sorot.set(None);
         self.fokus.set(None);
         self.keyboard.set(false);
@@ -426,9 +513,10 @@ impl Apl {
     fn ganti_tema(&self) {
         let g = sistem_gelap();
         self.gelap.set(g);
+        let ringkas = self.cfg.borrow().ringkas;
         for h in [self.panel, self.bar] {
             unsafe {
-                let c = panel::warna_garis(g);
+                let c = panel::warna_garis(g, ringkas);
                 let _ = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, &c as *const _ as _, 4);
             }
         }
@@ -442,8 +530,6 @@ impl Apl {
                 let on = !self.cfg.borrow().nyala;
                 self.set_nyala(on);
             }
-            K::Kurang => self.langkah(-LANGKAH),
-            K::Tambah => self.langkah(LANGKAH),
             K::Mon(i) => {
                 let Some(id) = self.layar.borrow().get(i).map(|l| l.id.clone()) else { return };
                 {
@@ -453,38 +539,78 @@ impl Apl {
                         None => c.dikecualikan.push(id),
                     }
                 }
-                self.berubah();
+                self.berubah(0.0);
             }
             K::Kuning => {
                 let on = !self.cfg.borrow().kuning;
                 self.set_kuning(on);
             }
+            K::Mode(i) => {
+                self.cfg.borrow_mut().pilih_mode(i);
+                self.berubah(PUDAR_KLIK);
+            }
+            K::Fokus => {
+                let on = !self.cfg.borrow().fokus;
+                self.cfg.borrow_mut().fokus = on;
+                self.atur_fokus();
+                self.catat();
+            }
             K::Jadwal => {
                 let on = !self.cfg.borrow().jadwal;
                 self.cfg.borrow_mut().jadwal = on;
-                self.di_jadwal.set(None);
-                self.cek_jadwal();
-                self.berubah();
+                self.cek_jadwal(PUDAR_KLIK);
+                self.catat();
+            }
+            K::Atur | K::Kembali => {
+                self.pengaturan.set(k == K::Atur);
+                self.mulai_otomatis.set(mulai_otomatis());
+                self.sorot.set(None);
+                self.fokus.set(None);
+                self.tata_panel();
+            }
+            K::Bahasa(i) => {
+                self.cfg.borrow_mut().inggris = i == 1;
+                self.catat();
+                self.perbarui_ikon(false);
+            }
+            K::Gaya(i) => {
+                self.cfg.borrow_mut().ringkas = i == 1;
+                self.ganti_tema();
+                self.catat();
+            }
+            K::MulaiOtomatis => {
+                atur_mulai_otomatis(!mulai_otomatis());
+                self.mulai_otomatis.set(mulai_otomatis());
+                self.gambar_ulang();
             }
             _ => {}
         }
     }
 
     fn geser_ke(&self, k: K, v: i32) {
-        if k == K::Level {
-            self.set_level(v);
-        } else {
-            self.cfg.borrow_mut().tingkat_kuning = v.clamp(WARM_MIN, 100);
-            self.berubah();
+        {
+            let mut c = self.cfg.borrow_mut();
+            match k {
+                K::Level => c.ubah_level(v),
+                K::Tingkat => c.ubah_tingkat(v),
+                _ => c.ubah_malam(v),
+            }
         }
+        self.berubah(0.0);
     }
 
     fn ubah(&self, k: K, d: i32) {
         match k {
-            K::Level => self.langkah(d * LANGKAH),
-            K::Tingkat => {
-                let v = self.cfg.borrow().tingkat_kuning + d * LANGKAH;
-                self.geser_ke(k, v);
+            K::Level | K::Tingkat | K::LevelMalam => {
+                let v = {
+                    let c = self.cfg.borrow();
+                    match k {
+                        K::Level => c.level,
+                        K::Tingkat => c.tingkat_kuning,
+                        _ => c.level_malam,
+                    }
+                };
+                self.geser_ke(k, v + d * LANGKAH);
             }
             K::Jam(i) => {
                 self.ketik.set(None);
@@ -507,9 +633,8 @@ impl Apl {
             let m = if i < 2 { &mut c.mulai } else { &mut c.selesai };
             *m = if i % 2 == 0 { v * 60 + *m % 60 } else { *m / 60 * 60 + v };
         }
-        self.di_jadwal.set(None);
-        self.cek_jadwal();
-        self.berubah();
+        unsafe { SetTimer(Some(self.utama), T_JAM, 1500, None) };
+        self.catat();
     }
 
     fn angka(&self, d: i32) {
@@ -551,7 +676,7 @@ impl Apl {
             VK_UP | VK_RIGHT | VK_DOWN | VK_LEFT => {
                 let d = if vk == VK_UP || vk == VK_RIGHT { 1 } else { -1 };
                 match f {
-                    Some(k @ (K::Level | K::Tingkat)) => self.ubah(k, d),
+                    Some(k @ (K::Level | K::Tingkat | K::LevelMalam)) => self.ubah(k, d),
                     Some(k @ K::Jam(i)) => {
                         if vk == VK_UP || vk == VK_DOWN {
                             self.ubah(k, d);
@@ -560,7 +685,8 @@ impl Apl {
                             self.ketik.set(None);
                         }
                     }
-                    _ => self.ubah(K::Level, d),
+                    _ if !self.pengaturan.get() => self.ubah(K::Level, d),
+                    _ => {}
                 }
             }
             _ => return,
@@ -582,7 +708,7 @@ impl Apl {
         let k = kena(&daftar, x, y);
         self.fokus.set(k.filter(|k| matches!(k, K::Jam(_))));
         match k {
-            Some(k @ (K::Level | K::Tingkat)) => {
+            Some(k @ (K::Level | K::Tingkat | K::LevelMalam)) => {
                 self.seret.set(Some(k));
                 unsafe { SetCapture(self.panel) };
                 self.mouse_gerak(l);
@@ -598,7 +724,8 @@ impl Apl {
         let daftar = self.daftar().0;
         if let Some(k) = self.seret.get() {
             if let Some((_, q)) = daftar.iter().find(|p| p.0 == k) {
-                self.geser_ke(k, nilai(k, q, x));
+                let ringkas = self.cfg.borrow().ringkas;
+                self.geser_ke(k, nilai(k, q, x, y, ringkas));
             }
             return;
         }
@@ -613,7 +740,7 @@ impl Apl {
     }
 
     fn waktu(&self, id: usize) {
-        if id != T_DETAK && id != T_ULANG {
+        if ![T_DETAK, T_ULANG, T_PUDAR, T_FOKUS].contains(&id) {
             unsafe {
                 let _ = KillTimer(Some(self.utama), id);
             }
@@ -621,6 +748,16 @@ impl Apl {
         match id {
             T_DETAK => self.detak(),
             T_TERAP => self.terapkan(),
+            T_JAM => self.cek_jadwal(PUDAR_KLIK),
+            T_FOKUS => self.detak_fokus(),
+            T_PUDAR => {
+                self.terapkan();
+                if self.pudar.get().is_none() {
+                    unsafe {
+                        let _ = KillTimer(Some(self.utama), T_PUDAR);
+                    }
+                }
+            }
             T_SIMPAN => self.cfg.borrow().simpan(),
             T_SUSUN => self.susun_layar(),
             T_BAR => unsafe {
@@ -707,7 +844,7 @@ unsafe extern "system" fn proses_utama(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) 
             a.pasang_ulang();
             return LRESULT(1);
         }
-        WM_TIMECHANGE => a.cek_jadwal(),
+        WM_TIMECHANGE => a.cek_jadwal(PUDAR_KLIK),
         WM_ENDSESSION if wp.0 != 0 => {
             a.cfg.borrow().simpan();
             layar::pulihkan_semua();
@@ -735,8 +872,8 @@ unsafe extern "system" fn proses_panel(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) 
                 let t = a.tampak();
                 let _ = a.pelukis.borrow_mut().panel(h, &t);
             } else {
-                let level = a.cfg.borrow().level;
-                let _ = a.pelukis_bar.borrow_mut().bar(h, level, a.gelap.get());
+                let (level, ringkas) = (a.cfg.borrow().level, a.cfg.borrow().ringkas);
+                let _ = a.pelukis_bar.borrow_mut().bar(h, level, a.gelap.get(), ringkas);
             }
             let _ = EndPaint(h, &p);
         }
@@ -754,8 +891,11 @@ unsafe extern "system" fn proses_panel(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) 
             a.gambar_ulang();
         }
         WM_MOUSEWHEEL => {
+            if a.pengaturan.get() {
+                return LRESULT(0);
+            }
             let d = if (wp.0 >> 16) as i16 > 0 { 1 } else { -1 };
-            a.ubah(a.sorot.get().filter(|k| matches!(k, K::Tingkat | K::Jam(_))).unwrap_or(K::Level), d);
+            a.ubah(a.sorot.get().filter(|k| matches!(k, K::Tingkat | K::LevelMalam | K::Jam(_))).unwrap_or(K::Level), d);
         }
         WM_KEYDOWN => a.papan_ketik(VIRTUAL_KEY(wp.0 as u16)),
         WM_CHAR => {
@@ -849,7 +989,12 @@ fn jalankan() -> Result<()> {
             ditutup: Cell::new(None),
             terakhir: Cell::new(None),
             ulang_sampai: Cell::new(None),
-            di_jadwal: Cell::new(None),
+            pudar: Cell::new(None),
+            kini: Cell::new((100.0, 0.0)),
+            monitor_aktif: Cell::new(0),
+            calon_aktif: Cell::new(None),
+            pengaturan: Cell::new(false),
+            mulai_otomatis: Cell::new(false),
             tombol: Cell::new([false; 2]),
             kait: Cell::new(HHOOK::default()),
             kotak_ikon: Cell::new(RECT::default()),
@@ -857,8 +1002,10 @@ fn jalankan() -> Result<()> {
         APL.set(Some(a));
         a.ganti_tema();
         a.perbarui_ikon(true);
+        a.cfg.borrow_mut().cek_malam(menit_kini()); // jadwal yang terlewat selagi aplikasi mati
         a.susun_layar();
         a.detak();
+        a.atur_fokus();
         SetTimer(Some(utama), T_DETAK, 5000, None);
         let _ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(jendela_ganti), 0, 0, WINEVENT_OUTOFCONTEXT);
         let _ = RegisterPowerSettingNotification(utama.into(), &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -879,7 +1026,7 @@ fn main() {
     if let Err(e) = jalankan() {
         layar::pulihkan_semua();
         unsafe {
-            MessageBoxW(None, &HSTRING::from(format!("Temaram tidak bisa dijalankan.\n\n{}", e.message())), JUDUL, MB_ICONERROR);
+            MessageBoxW(None, &HSTRING::from(format!("{}\n\n{}", teks(Setelan::muat().inggris).gagal, e.message())), JUDUL, MB_ICONERROR);
         }
     }
 }

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desain baru Temaram</title>
+<style>
+:root{color-scheme:light;--ink:#1d1f24}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+header,.ideas{padding:24px max(16px,3vw);max-width:1240px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:32px;line-height:1.1;margin:0 0 4px;font-weight:600}
+h2{font-size:22px;margin:0 0 4px}
+header p,.ideas>p{margin:0;max-width:64ch}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button{min-height:44px;padding:0 16px;border:1px solid #b9bcc3;border-radius:8px;background:#fff}
+.btns button:hover{background:#f0f1f3}
+
+.stage{position:relative;isolation:isolate;overflow:hidden;padding:28px 16px 32px;background:#27506f}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+#dim{position:absolute;inset:0;z-index:-1;background:#fff;mix-blend-mode:multiply}
+.set3{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:24px 20px}
+.kol{width:306px}
+.kol h3{margin:0 0 10px;font-size:16px;font-weight:600;color:#fff;background:#0b1622d9;border-radius:8px;padding:6px 12px;width:max-content;max-width:100%}
+
+/* dasar bersama */
+.p{--r:14px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden;box-shadow:0 14px 34px #0007;font-size:14px}
+.a{--bg:#fff;--tx:#1b2638;--sf:#5b6678;--ln:#d5dae2;--hv:#eef1f5;--tr:#c3cad5;--ac:#cf4f24;--wm:#cf4f24;--on:#fff}
+.dark .a{--bg:#1a2333;--tx:#eef2f8;--sf:#a3afc2;--ln:#303c50;--hv:#263145;--tr:#46536a;--ac:#ff8f61;--wm:#ff8f61;--on:#1a2333}
+.b{--bg:#f3f3f3;--tx:#1b1b1b;--sf:#5d5d5d;--ln:#d8d8d8;--hv:#e6e6e6;--tr:#dedede;--ac:#0f63c9;--wm:#b85c00;--on:#fff}
+.dark .b{--bg:#2b2b2b;--tx:#f2f2f2;--sf:#b6b6b6;--ln:#424242;--hv:#393939;--tr:#3f3f3f;--ac:#6cb2ff;--wm:#f0a04b;--on:#10161d}
+.c{--bg:#eeede9;--tx:#1c1c1a;--sf:#63625d;--ln:#d2d0c9;--hv:#e1dfd9;--tr:#cfcdc5;--ac:#1c1c1a;--wm:#c96a00;--on:#eeede9;--r:26px}
+.dark .c{--bg:#161718;--tx:#f4f3ef;--sf:#a8a7a1;--ln:#333536;--hv:#262829;--tr:#3a3c3d;--ac:#f4f3ef;--wm:#ffae4a;--on:#161718}
+
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:40px;padding:0 16px;text-align:left;cursor:pointer}
+.row:hover{background:var(--hv)}
+.sw{appearance:none;width:40px;height:22px;border-radius:11px;background:var(--tr);margin:0;position:relative;flex:none;cursor:pointer;box-shadow:inset 0 0 0 1px var(--sf)}
+.sw::after{content:"";position:absolute;left:4px;top:4px;width:14px;height:14px;border-radius:50%;background:var(--sf)}
+.sw:checked{background:var(--k,var(--ac));box-shadow:none}
+.sw:checked::after{left:22px;background:var(--on)}
+.wr{--k:var(--wm)}
+.sl{display:flex;align-items:center;gap:12px;padding:2px 16px 8px;font-variant-numeric:tabular-nums}
+.sl output{width:40px;text-align:right}
+.sl input{appearance:none;-webkit-appearance:none;flex:1;height:28px;background:none;margin:0;cursor:pointer}
+.sl input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--wm) var(--p),var(--tr) var(--p))}
+.sl input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--wm) var(--p),var(--tr) var(--p))}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--wm);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--wm)}
+.sl input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--wm);border:3px solid var(--bg)}
+.jam{display:flex;align-items:center;gap:8px;padding:0 16px 10px;color:var(--sf)}
+.jam input{flex:1;background:var(--hv);border:1px solid var(--ln);border-radius:7px;padding:4px 7px;color:var(--tx);color-scheme:light}
+.dark .jam input{color-scheme:dark}
+.chips{display:flex;gap:8px;padding:12px 16px}
+.chips button{flex:1;min-height:36px;padding:3px 6px;border:1px solid var(--ln);border-radius:9px;color:var(--sf);line-height:1.2}
+.chips button:hover{background:var(--hv)}
+.chips button[aria-pressed=true]{border-color:var(--ac);color:var(--tx);box-shadow:inset 0 0 0 1px var(--ac)}
+.chips small{display:block;font-size:12px}
+.kaki{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--ln);padding:4px 8px 4px 16px;color:var(--sf);font-size:12px}
+.ib{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none}
+.ib:hover{background:var(--hv);color:var(--tx)}
+.off .redam{opacity:.42}
+
+/* A: cakrawala */
+.sc{position:relative;height:190px;cursor:ns-resize;touch-action:none;user-select:none;color:#fff}
+.sc:focus-visible{outline-offset:-3px}
+.sc svg{position:absolute;inset:0;width:100%;height:100%}
+.sc b{position:absolute;left:16px;top:8px;font-size:44px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #0006}
+.a>.m>.sw,.a .main>.sw{position:absolute}
+.a .main{position:relative}
+.a .main>.sw{right:16px;top:16px;z-index:2;--k:#fff;--on:#1a2333;background:#0006}
+.a .main>.sw:checked{background:#fff}
+
+/* B: ringkas */
+.b .top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;font-weight:600;font-size:15px}
+.fb{position:relative;height:50px;margin:0 16px 10px;border-radius:12px;background:var(--tr);overflow:hidden}
+.fb i{position:absolute;inset:0 auto 0 0;background:var(--k)}
+.fb span{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+.fb .atas{color:var(--on);clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.fb input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize}
+.fb:focus-within{outline:2px solid var(--tx);outline-offset:2px}
+.ub{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 14px}
+.ub button{display:flex;align-items:center;gap:9px;min-height:46px;padding:4px 12px;border-radius:10px;background:var(--hv);text-align:left;line-height:1.2}
+.ub button[aria-pressed=true]{background:var(--k,var(--ac));color:var(--on)}
+.ub svg{flex:none}
+
+/* C: kenop */
+.kn{position:relative;height:250px;touch-action:none;user-select:none}
+.kn svg{width:100%;height:100%;display:block;cursor:grab}
+.kn b{position:absolute;left:0;right:0;top:88px;text-align:center;font-size:50px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+.kn em{position:absolute;left:0;right:0;top:146px;text-align:center;font-style:normal;color:var(--sf);pointer-events:none}
+.bl{display:flex;justify-content:center;gap:12px;padding:0 16px 14px}
+.bl button{width:60px;text-align:center;font-size:12px;line-height:1.25;color:var(--sf)}
+.bl span{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 5px;border-radius:50%;background:var(--hv);color:var(--tx)}
+.bl button[aria-pressed=true] span{background:var(--k,var(--ac));color:var(--on)}
+
+/* pengaturan */
+.set h4{display:flex;align-items:center;gap:6px;margin:0;padding:8px 10px;font-size:15px;font-weight:600}
+.seg{display:flex;padding:3px;border-radius:9px;background:var(--hv)}
+.seg button{padding:4px 11px;border-radius:7px;min-height:30px}
+.seg button[aria-pressed=true]{background:var(--ac);color:var(--on)}
+.info{display:flex;justify-content:space-between;gap:12px;padding:9px 16px}
+.info span:last-child{color:var(--sf);text-align:right}
+.ttg{border-top:1px solid var(--ln);margin-top:8px;padding:12px 16px;color:var(--sf);font-size:13px}
+.ttg strong{display:block;color:var(--tx);font-size:14px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 28px;margin-top:14px}
+.grid label{display:flex;gap:12px;padding:12px 0;border-top:1px solid #d9dbe0;cursor:pointer}
+.grid input{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:#cf4f24}
+.grid strong{display:block}
+.grid span span{color:#50545d;font-size:15px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Tiga desain untuk Temaram</h1><p>Semua panel bisa digeser dan diklik, dan ketiganya saling mengikuti. Efek redup hanya tampak di gambar latar.</p></div>
+  <div class="btns"><button id="bl">Ganti bahasa</button><button id="bt">Terang / gelap</button></div>
+</header>
+
+<div class="stage dark" id="stage">
+  <svg viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8ccb"/><stop offset="1" stop-color="#ffdcb0"/></linearGradient></defs>
+    <rect width="1200" height="640" fill="url(#g1)"/><circle cx="600" cy="330" r="70" fill="#fff6dc"/>
+    <path d="M0 380 170 240 300 340 460 200 640 370 820 250 1000 350 1200 230V640H0Z" fill="#7d9dbb"/>
+    <path d="M0 430Q200 350 420 410T860 400T1200 370V640H0Z" fill="#46708f"/>
+    <path d="M0 500Q260 440 560 490T1200 470V640H0Z" fill="#28526e"/>
+  </svg>
+  <div id="dim"></div>
+  <div class="set3" id="set3"></div>
+</div>
+
+<section class="ideas">
+  <h2>Ide fitur, centang untuk melihatnya di panel</h2>
+  <p>Belum ada yang dibuat. Pilih yang memang akan kamu pakai.</p>
+  <div class="grid" id="grid"></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const T={
+ id:{warm:'Mode kuning',sch:'Jadwal otomatis',to:'sampai',by:'oleh Okai Wahyudi',set:'Pengaturan',lang:'Bahasa',auto:'Nyala bersama Windows',up:'Lebih terang',dn:'Lebih redup',off:'Mati',on:'Peredup',lvl:'Terang layar',wl:'Kuning',made:'Dibuat oleh Okai Wahyudi',back:'Kembali',ps:['Kerja','Film','Malam'],pause:'Jeda 10 menit',paused:'Dijeda, lanjutkan',focus:'Fokus satu layar',night:'Terang saat malam',s:'Jadwal',w:'Kuning'},
+ en:{warm:'Warm mode',sch:'Schedule',to:'to',by:'by Okai Wahyudi',set:'Settings',lang:'Language',auto:'Start with Windows',up:'Brighter',dn:'Dimmer',off:'Off',on:'Dimmer',lvl:'Brightness',wl:'Warmth',made:'Made by Okai Wahyudi',back:'Back',ps:['Work','Movie','Night'],pause:'Pause 10 minutes',paused:'Paused, resume',focus:'Focus one screen',night:'Night brightness',s:'Schedule',w:'Warm'}};
+const PS=[[80,0],[50,0],[35,70]];
+const st={lvl:70,on:true,warm:true,wl:50,sch:false,t0:'18:00',t1:'06:00',mon:[true,true],lang:'id',auto:false,pause:false,focus:false,nl:45,view:['main','main','main']};
+const ide={preset:false,jeda:false,malam:false,fokus:false};
+const ic=(d,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={
+ sun:ic('<circle cx="10" cy="10" r="3.6"/><path d="M10 2v1.6M10 16.4V18M2 10h1.6M16.4 10H18M4.3 4.3l1.2 1.2M14.5 14.5l1.2 1.2M4.3 15.7l1.2-1.2M14.5 5.5l1.2-1.2"/>'),
+ warm:ic('<path d="M10 2.5c3.6 3.7 5 6 5 8.6a5 5 0 0 1-10 0c0-1.7.8-3 2-4.2.4 1.2 1 1.8 1.8 2C8.300 6.700 8.900 4.500 10 2.500Z"/>'),
+ clock:ic('<circle cx="10" cy="10" r="7"/><path d="M10 6v4.300l2.800 1.700"/>'),
+ mon:ic('<rect x="2.500" y="3.500" width="15" height="10" rx="1.500"/><path d="M7 17h6M10 13.500V17"/>'),
+ gear:ic('<path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/>'),
+ back:ic('<path d="M12 4.500 6.500 10l5.500 5.500"/>'),
+ pow:ic('<path d="M10 3v6.500M6 5.200a6.500 6.500 0 1 0 8 0"/>')};
+const sw=(k,l,c='')=>`<label class="row ${c}"><span>${l}</span><input type="checkbox" class="sw" data-k="${k}"></label>`;
+const slide=(k,l,min)=>`<div class="sl redam"><input type="range" data-r="${k}" min="${min}" max="100" aria-label="${l}"><output data-o="${k}"></output></div>`;
+const jam=t=>`<div class="jam" data-if="sch"><input type="time" data-t="t0" aria-label="${t.sch} 1"><span>${t.to}</span><input type="time" data-t="t1" aria-label="${t.sch} 2"></div>${ide.malam?`<div data-if="sch"><div class="row" style="min-height:26px;cursor:default">${t.night}</div>${slide('nl',t.night,20)}</div>`:''}`;
+const mons=()=>`<div class="chips redam">${['VG279QR','FHD'].map((n,i)=>`<button data-m="${i}">${n}</button>`).join('')}</div>`;
+const extra=t=>(ide.preset?`<div class="chips">${t.ps.map((n,i)=>`<button data-p="${i}">${n}<small>${PS[i][0]}%</small></button>`).join('')}</div>`:'')+(ide.fokus?sw('focus',t.focus):'')+(ide.jeda?`<div class="chips" style="padding-top:4px"><button data-k="pause">${st.pause?t.paused:t.pause}</button></div>`:'');
+const kaki=t=>`<div class="kaki"><span>${t.by}</span><button class="ib" data-v="set" aria-label="${t.set}">${I.gear}</button></div>`;
+const A=t=>`<input type="checkbox" class="sw" data-k="on" aria-label="${t.on}">
+ <div class="sc" tabindex="0" role="slider" aria-label="${t.lvl}" aria-valuemin="20" aria-valuemax="100" data-drag="y">
+ <svg viewBox="0 0 306 190" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" data-s="0"/><stop offset="1" data-s="1"/></linearGradient></defs>
+ <rect width="306" height="190" fill="url(#sk)"/><g data-star fill="#fff"><circle cx="150" cy="24" r="1.300"/><circle cx="196" cy="52" r="1"/><circle cx="118" cy="78" r="1"/><circle cx="222" cy="22" r="1"/><circle cx="60" cy="92" r="1.200"/><circle cx="270" cy="74" r="1.300"/></g>
+ <circle data-sun cx="206" r="25"/><path d="M0 140 52 104 96 134 150 96 206 142 250 116 306 138V190H0Z" data-h="0"/><path d="M0 158Q80 132 160 154T306 146V190H0Z" data-h="1"/></svg><b data-val></b></div>
+ ${extra(t)}<div class="wr">${sw('warm',t.warm)}<div data-if="warm">${slide('wl',t.warm,10)}</div>${sw('sch',t.sch)}${jam(t)}</div>${mons()}${kaki(t)}`;
+const fb=(k,l,min,i,c)=>`<div class="fb redam" data-f="${k}" style="--k:var(${c})"><i></i>${['',' class="atas"'].map(x=>`<span${x}><span style="position:static;padding:0;gap:9px">${i}${l}</span><u style="text-decoration:none" data-o="${k}"></u></span>`).join('')}<input type="range" data-r="${k}" min="${min}" max="100" aria-label="${l}"></div>`;
+const B=t=>`<div class="top"><span>Temaram</span><input type="checkbox" class="sw" data-k="on" aria-label="${t.on}"></div>
+ ${fb('lvl',t.lvl,20,I.sun,'--ac')}<div data-if="warm">${fb('wl',t.wl,10,I.warm,'--wm')}</div>
+ <div class="ub"><button data-k="warm" style="--k:var(--wm)">${I.warm}${t.w}</button><button data-k="sch" style="--k:var(--wm)">${I.clock}${t.s}</button><button data-m="0">${I.mon}VG279QR</button><button data-m="1">${I.mon}FHD</button></div>
+ ${jam(t)}${extra(t)}${kaki(t)}`;
+const P=(cx,cy,r,a)=>{const q=a*Math.PI/180;return[(cx+r*Math.cos(q)).toFixed(2),(cy+r*Math.sin(q)).toFixed(2)]};
+const arc=(r,f)=>{const a=135,b=135+270*Math.max(f,.0001),s=P(153,128,r,a),e=P(153,128,r,b);return`M${s}A${r} ${r} 0 ${b-a>180?1:0} 1 ${e}`};
+const C=t=>`<div class="kn" data-drag="c"><svg viewBox="0 0 306 250" fill="none" stroke-linecap="round" tabindex="0" role="slider" aria-label="${t.lvl}" aria-valuemin="20" aria-valuemax="100"><path d="${arc(102,1)}" stroke="var(--tr)" stroke-width="16"/><path data-a="lvl" class="redam" stroke="var(--ac)" stroke-width="16"/><g data-if="warm"><path d="${arc(80,1)}" stroke="var(--tr)" stroke-width="8"/><path data-a="wl" class="redam" stroke="var(--wm)" stroke-width="8"/></g><circle data-th r="5" fill="var(--on)"/></svg><b data-val></b><em data-sub></em></div>
+ <div class="bl"><button data-k="on"><span>${I.pow}</span>${t.on}</button><button data-k="warm" style="--k:var(--wm)"><span>${I.warm}</span>${t.w}</button><button data-k="sch" style="--k:var(--wm)"><span>${I.clock}</span>${t.s}</button></div>
+ ${jam(t)}${mons()}${extra(t)}${kaki(t)}`;
+const S=t=>`<h4><button class="ib" data-v="main" aria-label="${t.back}">${I.back}</button>${t.set}</h4>
+ <div class="row" style="cursor:default"><span>${t.lang}</span><div class="seg"><button data-l="id">Indonesia</button><button data-l="en">English</button></div></div>
+ ${sw('auto',t.auto)}
+ <div class="info"><span>${t.up}</span><span>Ctrl + Alt + PgUp</span></div><div class="info"><span>${t.dn}</span><span>Ctrl + Alt + PgDn</span></div>
+ <div class="ttg"><strong>Temaram 1.1</strong>${t.made}</div>`;
+const NAMA=['A. Cakrawala','B. Ringkas','C. Kenop'];
+const build=()=>{
+ const t=T[st.lang];
+ $('#set3').innerHTML=[A,B,C].map((f,i)=>`<div class="kol"><h3>${NAMA[i]}</h3><section class="p ${'abc'[i]}" data-i="${i}" lang="${st.lang}">${st.view[i]==='set'?`<div class="set">${S(t)}</div>`:`<div class="main">${f(t)}</div>`}</section></div>`).join('');
+ draw();
+};
+const mix=(a,b,f)=>{const h=c=>c[0]==='#'?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):c.match(/\d+/g).map(Number),x=h(a),y=h(b);return`rgb(${x.map((v,i)=>Math.round(v+(y[i]-v)*f))})`};
+const draw=()=>{
+ const t=T[st.lang],act=st.on&&!st.pause,f=(st.lvl-20)/80,w=st.warm?st.wl/100:0,l=act?st.lvl/100*255:255,k=act?w:0;
+ $('#dim').style.backgroundColor=`rgb(${l},${l*(1-.27*k)},${l*(1-.5*k)})`;
+ $$('.p').forEach(p=>p.classList.toggle('off',!act));
+ $$('[data-k]').forEach(e=>{if(e.type==='checkbox')e.checked=st[e.dataset.k];else e.setAttribute('aria-pressed',st[e.dataset.k])});
+ $$('[data-m]').forEach(e=>e.setAttribute('aria-pressed',st.mon[e.dataset.m]));
+ $$('[data-l]').forEach(e=>e.setAttribute('aria-pressed',st.lang===e.dataset.l));
+ $$('[data-p]').forEach(e=>{const[a,b]=PS[e.dataset.p];e.setAttribute('aria-pressed',st.lvl===a&&(b?st.warm&&st.wl===b:!st.warm))});
+ $$('[data-if]').forEach(e=>e.toggleAttribute('hidden',!st[e.dataset.if]));
+ $$('[data-if]').forEach(e=>e.style.display=st[e.dataset.if]?'':'none');
+ $$('[data-t]').forEach(e=>e.value=st[e.dataset.t]);
+ $$('[data-r]').forEach(e=>{e.value=st[e.dataset.r];e.style.setProperty('--p',(e.value-e.min)/(100-e.min)*100+'%')});
+ $$('[data-f]').forEach(e=>{const r=e.querySelector('input'),p=(8+(r.value-r.min)/(100-r.min)*92)+'%';e.style.setProperty('--p',p);e.querySelector('i').style.width=p});
+ $$('[data-o]').forEach(e=>e.textContent=st[e.dataset.o]+'%');
+ $$('[data-val]').forEach(e=>e.textContent=st.on?st.lvl+'%':t.off);
+ $$('[role=slider]').forEach(e=>e.setAttribute('aria-valuenow',st.lvl));
+ const sk=$('[data-star]');
+ if(sk){
+  const d=1-f,s=$('[data-sun]');
+  $('[data-s="0"]').setAttribute('stop-color',mix('#2f86cc','#121a33',d)); $('[data-s="1"]').setAttribute('stop-color',mix(mix('#d8ecf6','#4a5f86',d),'#ff9a5c',.25+.6*w));
+  sk.setAttribute('opacity',Math.max(0,d*1.6-.6)); s.setAttribute('cy',40+d*92); s.setAttribute('fill',mix(mix('#ffffff','#ffe9c4',d),'#ffa04d',w*.8));
+  $('[data-h="0"]').setAttribute('fill',mix('#5f8fb4','#26334f',d)); $('[data-h="1"]').setAttribute('fill',mix('#335f80','#151e33',d));
+ }
+ const a=$('[data-a=lvl]');
+ if(a){a.setAttribute('d',arc(102,f));$('[data-a=wl]').setAttribute('d',arc(80,(st.wl-10)/90));const q=P(153,128,102,135+270*f);$('[data-th]').setAttribute('cx',q[0]);$('[data-th]').setAttribute('cy',q[1]);$('[data-sub]').textContent=st.warm?t.wl+' '+st.wl+'%':t.lvl}
+};
+const lvl=v=>{st.lvl=Math.max(20,Math.min(100,Math.round(v)));st.on=true;st.pause=false;draw()};
+let drag=null;
+const move=e=>{
+ const r=drag.el.getBoundingClientRect();
+ if(drag.t==='y')return lvl(100-((e.clientY-r.top)/r.height-.2)/.5*80);
+ const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height*128/250;
+ if(!drag.q)drag.q=st.warm&&Math.hypot(x,y)<91?'wl':'lvl';
+ let a=Math.atan2(y,x)*180/Math.PI-135;if(a<0)a+=360;const f=a>315?0:Math.min(a/270,1);
+ if(drag.q==='wl'){st.wl=Math.round(10+f*90);draw()}else lvl(20+f*80);
+};
+const host=$('#set3');
+host.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-drag]');if(!el||e.target.closest('.sw'))return;drag={el,t:el.dataset.drag};el.setPointerCapture(e.pointerId);move(e)});
+host.addEventListener('pointermove',e=>{if(drag)move(e)});
+host.addEventListener('pointerup',()=>drag=null); host.addEventListener('pointercancel',()=>drag=null);
+host.addEventListener('keydown',e=>{if(e.target.getAttribute('role')!=='slider')return;const d={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5}[e.key];if(d){e.preventDefault();lvl(st.lvl+d)}});
+host.addEventListener('input',e=>{const k=e.target.dataset.r;if(!k)return;if(k==='lvl')lvl(+e.target.value);else{st[k]=+e.target.value;draw()}});
+host.addEventListener('change',e=>{const d=e.target.dataset;if(d.t)st[d.t]=e.target.value;if(d.k){st[d.k]=e.target.checked;draw()}});
+host.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.v){st.view[+b.closest('.p').dataset.i]=d.v;return build()}
+ if(d.l){st.lang=d.l;return build()}
+ if(d.p){const[a,w]=PS[d.p];st.lvl=a;st.warm=!!w;if(w)st.wl=w;st.on=true}
+ if(d.m)st.mon[d.m]=!st.mon[d.m];
+ if(d.k){st[d.k]=!st[d.k];if(d.k==='pause')return build()}
+ draw();
+});
+$('#bl').onclick=()=>{st.lang=st.lang==='id'?'en':'id';build()};
+$('#bt').onclick=()=>$('#stage').classList.toggle('dark');
+$('#grid').innerHTML=[['preset','Mode sekali klik','Kerja, Film, dan Malam. Tiap mode menyimpan terang dan kuningnya sendiri.'],['malam','Jadwal ikut meredupkan','Malam hari layar bukan cuma menguning, tapi juga turun terangnya, perlahan.'],['fokus','Fokus satu layar','Monitor yang tidak sedang kamu pakai diredupkan lebih gelap.'],['jeda','Jeda 10 menit','Terang penuh sebentar, misalnya untuk melihat foto, lalu redup lagi sendiri.']].map(([k,a,b])=>`<label for="i-${k}"><input type="checkbox" id="i-${k}" data-ide="${k}"><span><strong>${a}</strong><span>${b}</span></span></label>`).join('');
+$('#grid').onchange=e=>{ide[e.target.dataset.ide]=e.target.checked;build()};
+build();
+}
+</script>
+</body>
+</html>
