@@ -44,7 +44,7 @@ Tidak. Ini hasil ukur di PC pembuatnya dengan dua monitor, saat Temaram diam di 
 | Prosesor | 0% selama 20 detik; total 2,3 detik dalam 3 jam |
 | Kartu grafis | 0% |
 | Memori | Sekitar 35 MB |
-| Ukuran aplikasi | 388 KB |
+| Ukuran aplikasi | 432 KB |
 
 Pengaruhnya ke FPS game belum diukur.
 

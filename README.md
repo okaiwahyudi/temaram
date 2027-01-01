@@ -44,7 +44,7 @@ No. Measured on the developer's PC with two monitors, while Temaram was sitting 
 | Processor | 0% over 20 seconds; 2.3 seconds in total over 3 hours |
 | Graphics card | 0% |
 | Memory | About 35 MB |
-| App size | 388 KB |
+| App size | 432 KB |
 
 The effect on game frame rates hasn't been measured.
 
