@@ -118,11 +118,35 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
+{ Sejak 1.1.2 lewat Task Scheduler, sebelumnya lewat kunci Run. }
+function NyalaBersamaWindows: Boolean;
+var
+  S: Variant;
+begin
+  Result := RegValueExists(HKCU, RunKey, '{#AppName}');
+  if Result then Exit;
+  try
+    S := CreateOleObject('Schedule.Service');
+    S.Connect('', '', '', '');
+    Result := S.GetFolder('\').GetTask('{#AppName} (' + GetUserNameString + ')').Enabled;
+  except
+    Result := False;
+  end;
+end;
+
+{ Aplikasinya sendiri yang mengatur, sebagai pengguna biasa, supaya nanti bisa diubah dari Pengaturan. }
+procedure AturAutostart(Nilai: String);
+var
+  Kode: Integer;
+begin
+  ExecAsOriginalUser(ExpandConstant('{app}\{#AppExe}'), '--autostart=' + Nilai, '', SW_HIDE, ewWaitUntilTerminated, Kode);
+end;
+
 { Centang mengikuti keadaan sekarang, karena bisa juga diubah dari Pengaturan aplikasi. }
 procedure InitializeWizard;
 begin
   if not WizardSilent then
-    if RegValueExists(HKCU, RunKey, '{#AppName}') then
+    if NyalaBersamaWindows then
       WizardSelectTasks('autostart')
     else
       WizardSelectTasks('!autostart');
@@ -138,18 +162,20 @@ procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step <> ssPostInstall then Exit;
   if WizardIsTaskSelected('autostart') then
-    RegWriteStringValue(HKCU, RunKey, '{#AppName}', '"' + ExpandConstant('{app}\{#AppExe}') + '" --diam')
+    AturAutostart('nyala')
   else
-    RegDeleteValue(HKCU, RunKey, '{#AppName}');
+    AturAutostart('mati');
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   D: String;
+  Kode: Integer;
 begin
   if Step = usUninstall then
   begin
     TutupTemaram;
+    Exec(ExpandConstant('{app}\{#AppExe}'), '--autostart=hapus-semua', '', SW_HIDE, ewWaitUntilTerminated, Kode);
     RegDeleteValue(HKCU, RunKey, '{#AppName}');
   end;
   D := ExpandConstant('{userappdata}\{#AppName}');

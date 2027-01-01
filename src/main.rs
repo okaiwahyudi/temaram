@@ -6,6 +6,7 @@ mod bahasa;
 mod ikon;
 mod inti;
 mod layar;
+mod mulai;
 mod panel;
 
 use bahasa::teks;
@@ -95,6 +96,7 @@ struct Apl {
     tombol: Cell<[bool; 2]>,
     kait: Cell<HHOOK>,
     kotak_ikon: Cell<RECT>,
+    ikon_terpasang: Cell<bool>,
 }
 
 thread_local!(static APL: Cell<Option<&'static Apl>> = const { Cell::new(None) });
@@ -120,35 +122,6 @@ fn sistem_gelap() -> bool {
         );
     }
     v == 0
-}
-
-const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-
-fn mulai_otomatis() -> bool {
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN, JUDUL, RRF_RT_REG_SZ, None, None, None).is_ok() }
-}
-
-fn atur_mulai_otomatis(on: bool) {
-    unsafe {
-        if on {
-            let Ok(p) = std::env::current_exe() else { return };
-            let t: Vec<u16> = format!("\"{}\" --diam\0", p.display()).encode_utf16().collect();
-            let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN, JUDUL, REG_SZ.0, Some(t.as_ptr() as _), (t.len() * 2) as u32);
-        } else {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, JUDUL);
-        }
-    }
-}
-
-/// Pindahkan "nyala bersama Windows" dari nama lama, OKAI Redup.
-fn pindahkan_mulai_otomatis() {
-    let lama = w!("OKAI Redup");
-    unsafe {
-        if RegGetValueW(HKEY_CURRENT_USER, RUN, lama, RRF_RT_REG_SZ, None, None, None).is_ok() {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, lama);
-            atur_mulai_otomatis(true);
-        }
-    }
 }
 
 fn menit_kini() -> i32 {
@@ -301,6 +274,10 @@ impl Apl {
 
     fn detak(&self) {
         self.cek_jadwal(PUDAR_JADWAL);
+        // Saat login, taskbar kadang belum siap menerima ikon.
+        if !self.ikon_terpasang.get() {
+            self.perbarui_ikon(true);
+        }
         // Tombol cepat bisa sedang dipegang program lain, coba lagi sampai dapat.
         let mut t = self.tombol.get();
         for (i, vk) in [VK_PRIOR, VK_NEXT].into_iter().enumerate() {
@@ -339,7 +316,7 @@ impl Apl {
                 *a = b;
             }
             if tambah {
-                let _ = Shell_NotifyIconW(NIM_ADD, &d);
+                self.ikon_terpasang.set(Shell_NotifyIconW(NIM_ADD, &d).as_bool());
                 d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
                 let _ = Shell_NotifyIconW(NIM_SETVERSION, &d);
             } else {
@@ -381,7 +358,7 @@ impl Apl {
 
     fn menu(&self, x: i32, y: i32) {
         let c = self.cfg.borrow().clone();
-        let auto = mulai_otomatis();
+        let auto = mulai::aktif();
         let s = teks(c.inggris);
         let pilih = unsafe {
             let Ok(m) = CreatePopupMenu() else { return };
@@ -404,7 +381,7 @@ impl Apl {
             1 => self.buka(),
             2 => self.set_nyala(!c.nyala),
             3 => self.set_kuning(!c.kuning),
-            4 => atur_mulai_otomatis(!auto),
+            4 => mulai::atur(!auto),
             5 => unsafe {
                 let _ = DestroyWindow(self.utama);
             },
@@ -563,7 +540,7 @@ impl Apl {
             }
             K::Atur | K::Kembali => {
                 self.pengaturan.set(k == K::Atur);
-                self.mulai_otomatis.set(mulai_otomatis());
+                self.mulai_otomatis.set(mulai::aktif());
                 self.sorot.set(None);
                 self.fokus.set(None);
                 self.tata_panel();
@@ -579,8 +556,8 @@ impl Apl {
                 self.catat();
             }
             K::MulaiOtomatis => {
-                atur_mulai_otomatis(!mulai_otomatis());
-                self.mulai_otomatis.set(mulai_otomatis());
+                mulai::atur(!mulai::aktif());
+                self.mulai_otomatis.set(mulai::aktif());
                 self.gambar_ulang();
             }
             _ => {}
@@ -927,8 +904,16 @@ unsafe fn izinkan_menu_gelap() {
 
 fn jalankan() -> Result<()> {
     unsafe {
+        let diam = std::env::args().any(|x| x == "--diam");
+        if let Some(x) = std::env::args().find_map(|x| x.strip_prefix("--autostart=").map(str::to_owned)) {
+            mulai::perintah(&x);
+            return Ok(());
+        }
         let _satu = CreateMutexW(None, false, w!("TemaramSatuSaja"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            if diam {
+                return Ok(());
+            }
             if let Ok(h) = FindWindowW(KELAS, None) {
                 let mut pid = 0;
                 GetWindowThreadProcessId(h, Some(&mut pid));
@@ -940,7 +925,6 @@ fn jalankan() -> Result<()> {
         std::panic::set_hook(Box::new(|_| layar::pulihkan_semua()));
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         izinkan_menu_gelap();
-        pindahkan_mulai_otomatis();
 
         let inst: HINSTANCE = GetModuleHandleW(None)?.into();
         let kelas = |nama, proc: WNDPROC, latar: HBRUSH, gaya| {
@@ -998,6 +982,7 @@ fn jalankan() -> Result<()> {
             tombol: Cell::new([false; 2]),
             kait: Cell::new(HHOOK::default()),
             kotak_ikon: Cell::new(RECT::default()),
+            ikon_terpasang: Cell::new(false),
         }));
         APL.set(Some(a));
         a.ganti_tema();
@@ -1009,7 +994,8 @@ fn jalankan() -> Result<()> {
         SetTimer(Some(utama), T_DETAK, 5000, None);
         let _ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(jendela_ganti), 0, 0, WINEVENT_OUTOFCONTEXT);
         let _ = RegisterPowerSettingNotification(utama.into(), &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
-        if !std::env::args().any(|x| x == "--diam") {
+        std::thread::spawn(mulai::pindahkan); // di belakang, supaya layar langsung meredup
+        if !diam {
             a.buka();
         }
 
